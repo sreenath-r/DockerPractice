@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Shopping Cart - E-Shop{% endblock %}
+
+{% block content %}
+<div class="cart-page">
+    <h1>Shopping Cart</h1>
+    
+    <div id="emptyCart" class="empty-cart">
+        <p>Your cart is empty</p>
+        <a href="/" class="btn btn-primary">Continue Shopping</a>
+    </div>
+
+    <div id="cartContent" class="cart-content" style="display: none;">
+        <div class="cart-items">
+            <table class="cart-table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Price</th>
+                        <th>Quantity</th>
+                        <th>Total</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="cartItems">
+                </tbody>
+            </table>
+        </div>
+
+        <div class="cart-summary">
+            <div class="summary-box">
+                <div class="summary-row">
+                    <span>Subtotal:</span>
+                    <span id="subtotal">$0.00</span>
+                </div>
+                <div class="summary-row">
+                    <span>Shipping:</span>
+                    <span>$0.00</span>
+                </div>
+                <div class="summary-row total">
+                    <span>Total:</span>
+                    <span id="total">$0.00</span>
+                </div>
+                <a href="/checkout" class="btn btn-primary btn-block">Proceed to Checkout</a>
+                <a href="/" class="btn btn-secondary btn-block">Continue Shopping</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadCart();
+});
+
+function loadCart() {
+    fetch('/api/get-cart')
+        .then(response => response.json())
+        .then(data => {
+            const emptyCart = document.getElementById('emptyCart');
+            const cartContent = document.getElementById('cartContent');
+            const cartItems = document.getElementById('cartItems');
+            
+            if (data.cart.length === 0) {
+                emptyCart.style.display = 'block';
+                cartContent.style.display = 'none';
+            } else {
+                emptyCart.style.display = 'none';
+                cartContent.style.display = 'block';
+                
+                cartItems.innerHTML = '';
+                data.cart.forEach(item => {
+                    const row = document.createElement('tr');
+                    const itemTotal = (item.price * item.quantity).toFixed(2);
+                    row.innerHTML = `
+                        <td>${item.name}</td>
+                        <td>$${item.price.toFixed(2)}</td>
+                        <td>
+                            <input type="number" min="1" value="${item.quantity}" 
+                                   onchange="updateQuantity(${item.id}, this.value)" class="qty-input">
+                        </td>
+                        <td>$${itemTotal}</td>
+                        <td>
+                            <button class="btn-remove" onclick="removeFromCart(${item.id})">Remove</button>
+                        </td>
+                    `;
+                    cartItems.appendChild(row);
+                });
+                
+                document.getElementById('subtotal').textContent = '$' + data.total.toFixed(2);
+                document.getElementById('total').textContent = '$' + data.total.toFixed(2);
+            }
+        });
+}
+
+function updateQuantity(productId, quantity) {
+    fetch('/api/update-cart', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ product_id: productId, quantity: parseInt(quantity) })
+    })
+    .then(response => response.json())
+    .then(data => loadCart());
+}
+
+function removeFromCart(productId) {
+    fetch('/api/remove-from-cart', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ product_id: productId })
+    })
+    .then(response => response.json())
+    .then(data => {
+        loadCart();
+        updateCartBadge();
+    });
+}
+</script>
+{% endblock %}

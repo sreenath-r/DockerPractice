@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Checkout - E-Shop{% endblock %}
+
+{% block content %}
+<div class="checkout-page">
+    <h1>Checkout</h1>
+    
+    <div class="checkout-container">
+        <div class="checkout-form">
+            <form id="checkoutForm">
+                <fieldset>
+                    <legend>Billing Information</legend>
+                    
+                    <div class="form-group">
+                        <label for="name">Full Name *</label>
+                        <input type="text" id="name" name="name" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="email">Email *</label>
+                        <input type="email" id="email" name="email" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="address">Street Address *</label>
+                        <input type="text" id="address" name="address" required>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="city">City *</label>
+                            <input type="text" id="city" name="city" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="zip_code">ZIP Code *</label>
+                            <input type="text" id="zip_code" name="zip_code" required>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend>Payment Information</legend>
+                    
+                    <div class="form-group">
+                        <label for="card_number">Card Number *</label>
+                        <input type="text" id="card_number" name="card_number" placeholder="1234 5678 9012 3456" required>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="expiry">Expiry Date *</label>
+                            <input type="text" id="expiry" name="expiry" placeholder="MM/YY" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="cvv">CVV *</label>
+                            <input type="text" id="cvv" name="cvv" placeholder="123" required>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <button type="submit" class="btn btn-primary btn-block">Complete Purchase</button>
+                <a href="/cart" class="btn btn-secondary btn-block">Back to Cart</a>
+            </form>
+        </div>
+
+        <div class="checkout-summary">
+            <h3>Order Summary</h3>
+            <div id="orderItems"></div>
+            <div class="summary-box">
+                <div class="summary-row total">
+                    <span>Total:</span>
+                    <span id="orderTotal">$0.00</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="successMessage" class="success-message" style="display: none;">
+        <h2>✓ Order Placed Successfully!</h2>
+        <p id="successText"></p>
+        <a href="/" class="btn btn-primary">Continue Shopping</a>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadOrderSummary();
+    document.getElementById('checkoutForm').addEventListener('submit', handleCheckout);
+});
+
+function loadOrderSummary() {
+    fetch('/api/get-cart')
+        .then(response => response.json())
+        .then(data => {
+            const orderItems = document.getElementById('orderItems');
+            orderItems.innerHTML = '';
+            
+            data.cart.forEach(item => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'order-item';
+                itemDiv.innerHTML = `
+                    <div>${item.name} x ${item.quantity}</div>
+                    <div>$${(item.price * item.quantity).toFixed(2)}</div>
+                `;
+                orderItems.appendChild(itemDiv);
+            });
+            
+            document.getElementById('orderTotal').textContent = '$' + data.total.toFixed(2);
+        });
+}
+
+function handleCheckout(e) {
+    e.preventDefault();
+    
+    const formData = {
+        name: document.getElementById('name').value,
+        email: document.getElementById('email').value,
+        address: document.getElementById('address').value,
+        city: document.getElementById('city').value,
+        zip_code: document.getElementById('zip_code').value,
+        card_number: document.getElementById('card_number').value,
+        expiry: document.getElementById('expiry').value,
+        cvv: document.getElementById('cvv').value
+    };
+    
+    fetch('/api/checkout', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            document.querySelector('.checkout-container').style.display = 'none';
+            document.getElementById('successMessage').style.display = 'block';
+            document.getElementById('successText').textContent = 
+                `Thank you for your order! Order ID: ${data.order.order_id}`;
+            updateCartBadge();
+        } else {
+            alert('Error: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred. Please try again.');
+    });
+}
+</script>
+{% endblock %}
